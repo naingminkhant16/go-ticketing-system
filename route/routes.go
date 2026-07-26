@@ -30,6 +30,8 @@ func RegisterEventRoutes(router *gin.Engine, eventHandler *handler.EventHandler)
 	rg.Use(middleware.AuthHandler()).Use(middleware.AdminHandler())
 	{
 		rg.GET("", eventHandler.GetAllEvents)
+		rg.GET("/:id", eventHandler.GetEventDetails)
 		rg.POST("", eventHandler.CreateEvent)
+
 	}
 }

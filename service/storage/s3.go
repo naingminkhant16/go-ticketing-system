@@ -2,10 +2,12 @@ package storage
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log"
 	apperror "ticketing-system/common/error"
 	"ticketing-system/config/cloud"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -43,9 +45,22 @@ func (s S3) Delete(ctx context.Context, key string) error {
 	panic("implement me")
 }
 
-func (s S3) GetPresignedURL(ctx context.Context, key string) (string, error) {
-	//TODO implement me
-	panic("implement me")
+func (s S3) GetPresignedURL(ctx context.Context, key string, lifetime time.Duration) (string, error) {
+	presignClient := s3.NewPresignClient(s.client)
+
+	presignedReq, err := presignClient.PresignGetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(cloud.S3Bucket),
+		Key:    aws.String(key),
+	}, func(options *s3.PresignOptions) {
+		options.Expires = lifetime
+	})
+
+	if err != nil {
+		log.Printf("Couldn't get presigned URL for %s/%s: %v\n", cloud.S3Bucket, key, err)
+		return "", fmt.Errorf("failed to generate presigned URL: %w", err)
+	}
+
+	return presignedReq.URL, err
 }
 
 func (s S3) Download(ctx context.Context, key string) (io.ReadCloser, error) {

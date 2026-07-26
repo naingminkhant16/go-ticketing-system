@@ -42,6 +42,20 @@ func (handler *EventHandler) CreateEvent(ctx *gin.Context) {
 		ctx.Error(err)
 		return
 	}
-	
+
 	response.Created(ctx, event)
+}
+
+func (handler *EventHandler) GetEventDetails(ctx *gin.Context) {
+	id := ctx.Param("id")
+
+	event, err := handler.eventService.GetById(id)
+	if err != nil {
+		ctx.Error(err)
+		return
+	}
+
+
+
+	response.Success(ctx, "Success", event)
 }

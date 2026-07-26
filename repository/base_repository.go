@@ -13,7 +13,7 @@ type BaseRepository[T any] struct {
 
 func (repo *BaseRepository[T]) GetAll() ([]T, error) {
 	var data []T
-	result := repo.db.Last(&data)
+	result := repo.db.Order("created_at desc").Find(&data)
 
 	if result.Error != nil {
 		log.Printf("Error retrieving records: %v", result.Error)
