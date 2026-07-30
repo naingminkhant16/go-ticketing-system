@@ -26,6 +26,8 @@ func main() {
 
 	router := gin.Default()
 
+	_ = router.SetTrustedProxies(nil)
+
 	// middlewares
 	router.Use(middleware.ErrorHandler())
 
@@ -48,7 +50,6 @@ func main() {
 	// register module
 	registerModules(router)
 
-	// TODO: [WARNING] You trusted all proxies, this is NOT safe. We recommend you to set a value.
 	port := os.Getenv("APP_PORT")
 	if port == "" {
 		port = "8080"

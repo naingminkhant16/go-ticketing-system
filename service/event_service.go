@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"strconv"
 	apperror "ticketing-system/common/error"
 	"ticketing-system/entity"
 	"ticketing-system/entity/dto"
@@ -56,14 +57,8 @@ func (es *EventService) Create(dto *dto.EventCreateDto) (*entity.Event, error) {
 	endDate, _ := time.Parse("2006-01-02", dto.EndDate)
 	availableAt, _ := time.Parse("2006-01-02", dto.AvailableAt)
 
-	// TODO : seats creations for each event day
-	var eventDays []entity.EventDay
-	for _, e := range dto.EventDays {
-		date, _ := time.Parse("2006-01-02", e)
-		eventDays = append(eventDays, entity.EventDay{
-			Date: &date,
-		})
-	}
+	// event days
+	eventDays := buildEventDays(dto)
 
 	key := fmt.Sprintf("%d_%s", time.Now().UnixNano(), filepath.Base(dto.CoverImage.Filename))
 
@@ -82,6 +77,7 @@ func (es *EventService) Create(dto *dto.EventCreateDto) (*entity.Event, error) {
 		return nil, err
 	}
 
+	// event
 	event := entity.Event{
 		Name:           dto.Name,
 		Description:    dto.Description,
@@ -105,6 +101,46 @@ func (es *EventService) Create(dto *dto.EventCreateDto) (*entity.Event, error) {
 	}
 
 	return e, nil
+}
+
+func buildEventDays(dto *dto.EventCreateDto) []entity.EventDay {
+	var eventDays []entity.EventDay
+	for _, e := range dto.EventDays {
+		date, _ := time.Parse("2006-01-02", e)
+		eventDays = append(eventDays, entity.EventDay{
+			Date:  &date,
+			Seats: buildSeats(dto),
+		})
+	}
+	return eventDays
+}
+
+func buildSeats(dto *dto.EventCreateDto) []entity.Seat {
+	var seats []entity.Seat
+	for i := 1; i <= dto.NumberOfRows; i++ {
+		rowLabel := rowLabel(i)
+		for j := 1; j <= dto.NumberOfCols; j++ {
+			seats = append(seats, entity.Seat{
+				SeatNumber:   fmt.Sprintf("%s%d", rowLabel, j),
+				ColumnNumber: strconv.Itoa(j),
+				RowNumber:    rowLabel,
+				SeatType:     entity.Regular,
+				Price:        dto.SeatPrice,
+			})
+		}
+	}
+	return seats
+}
+
+func rowLabel(index int) string {
+	if index <= 0 {
+		return ""
+	}
+	letters := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	if index <= len(letters) {
+		return string(letters[index-1])
+	}
+	return ""
 }
 
 func (es *EventService) GetById(id string) (*entity.Event, error) {

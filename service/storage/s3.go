@@ -41,8 +41,14 @@ func (s S3) Upload(ctx context.Context, key string, body io.Reader) (string, err
 }
 
 func (s S3) Delete(ctx context.Context, key string) error {
-	//TODO implement me
-	panic("implement me")
+	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(cloud.S3Bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		log.Println("failed to delete from S3 bucket!", err)
+	}
+	return err
 }
 
 func (s S3) GetPresignedURL(ctx context.Context, key string, lifetime time.Duration) (string, error) {
@@ -61,9 +67,4 @@ func (s S3) GetPresignedURL(ctx context.Context, key string, lifetime time.Durat
 	}
 
 	return presignedReq.URL, err
-}
-
-func (s S3) Download(ctx context.Context, key string) (io.ReadCloser, error) {
-	//TODO implement me
-	panic("implement me")
 }
