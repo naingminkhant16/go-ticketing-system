@@ -6,14 +6,13 @@ import (
 	"log"
 	"path/filepath"
 	"strconv"
+	"strings"
 	apperror "ticketing-system/common/error"
 	"ticketing-system/entity"
 	"ticketing-system/entity/dto"
 	"ticketing-system/repository"
 	"ticketing-system/service/storage"
 	"time"
-
-	"github.com/google/uuid"
 )
 
 type EventService struct {
@@ -25,8 +24,11 @@ func NewEventService(eventRepository *repository.EventRepository, s3 *storage.S3
 	return &EventService{eventRepository: eventRepository, s3Service: s3}
 }
 
-func (es *EventService) GetAllEvents() ([]entity.Event, error) {
-	events, err := es.eventRepository.GetAll()
+func (es *EventService) GetAllEvents(withSeats string) ([]entity.Event, error) {
+	log.Printf("GetAllEvents withSeats: %v", withSeats)
+	ws := strings.Trim(withSeats, " ") == "true"
+	events, err := es.eventRepository.GetWithRelations(ws)
+
 	if err != nil {
 		log.Printf("Couldn't get all events: %v\n", err)
 		return nil, apperror.BadRequest("Failed to get all events")
@@ -103,6 +105,24 @@ func (es *EventService) Create(dto *dto.EventCreateDto) (*entity.Event, error) {
 	return e, nil
 }
 
+func (es *EventService) GetById(id string) (*entity.Event, error) {
+	event, err := es.eventRepository.GetDetailsWithRelations(id, true)
+	if err != nil {
+		return nil, apperror.NotFound("event not found")
+	}
+
+	// convert key to presigned url
+	purl, err := es.s3Service.GetPresignedURL(context.Background(), event.CoverImage, 1*time.Hour)
+
+	if err != nil {
+		log.Println(err)
+		return nil, apperror.BadRequest("failed to get presigned url")
+	}
+	event.CoverImage = purl
+
+	return event, nil
+}
+
 func buildEventDays(dto *dto.EventCreateDto) []entity.EventDay {
 	var eventDays []entity.EventDay
 	for _, e := range dto.EventDays {
@@ -141,23 +161,4 @@ func rowLabel(index int) string {
 		return string(letters[index-1])
 	}
 	return ""
-}
-
-func (es *EventService) GetById(id string) (*entity.Event, error) {
-	eventId, _ := uuid.Parse(id)
-	event, err := es.eventRepository.GetById(eventId)
-	if err != nil {
-		return nil, apperror.NotFound("event not found")
-	}
-
-	// convert key to presigned url
-	purl, err := es.s3Service.GetPresignedURL(context.Background(), event.CoverImage, 1*time.Hour)
-
-	if err != nil {
-		log.Println(err)
-		return nil, apperror.BadRequest("failed to get presigned url")
-	}
-	event.CoverImage = purl
-
-	return event, nil
 }

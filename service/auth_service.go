@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -102,12 +101,7 @@ func (svc *AuthService) Login(input dto.UserLoginDto) (*response.LoginResponse, 
 }
 
 func (svc *AuthService) GetProfile(userId string) (*entity.User, error) {
-	uid, err := uuid.Parse(userId)
-	if err != nil {
-		return nil, apperror.NotFound("User not found")
-	}
-
-	user, err := svc.userSvc.userRepository.GetById(uid)
+	user, err := svc.userSvc.userRepository.GetById(userId)
 
 	if err != nil {
 		return nil, apperror.NotFound("User not found")
@@ -139,12 +133,7 @@ func (svc *AuthService) VerifyMail(token string) error {
 		return apperror.Unauthorized("Invalid token")
 	}
 
-	uid, err := uuid.Parse(claim.UserID)
-	if err != nil {
-		return apperror.NotFound("User not found")
-	}
-
-	user, err := svc.userSvc.userRepository.GetById(uid)
+	user, err := svc.userSvc.userRepository.GetById(claim.UserID)
 	if err != nil {
 		return apperror.NotFound("User not found")
 	}

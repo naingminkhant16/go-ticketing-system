@@ -20,7 +20,8 @@ func NewEventHandler(eventService *service.EventService) *EventHandler {
 //TODO : add pagination
 
 func (handler *EventHandler) GetAllEvents(ctx *gin.Context) {
-	events, err := handler.eventService.GetAllEvents()
+	withSeats := ctx.DefaultQuery("withSeats", "false")
+	events, err := handler.eventService.GetAllEvents(withSeats)
 	if err != nil {
 		response.NotFound(ctx)
 		return
@@ -54,8 +55,5 @@ func (handler *EventHandler) GetEventDetails(ctx *gin.Context) {
 		ctx.Error(err)
 		return
 	}
-
-
-
 	response.Success(ctx, "Success", event)
 }

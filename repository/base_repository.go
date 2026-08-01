@@ -3,7 +3,6 @@ package repository
 import (
 	"log"
 
-	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -23,9 +22,9 @@ func (repo *BaseRepository[T]) GetAll() ([]T, error) {
 	return data, nil
 }
 
-func (repo *BaseRepository[T]) GetById(id uuid.UUID) (*T, error) {
+func (repo *BaseRepository[T]) GetById(id string) (*T, error) {
 	var data T
-	result := repo.db.First(&data, "id = ?", id.String())
+	result := repo.db.First(&data, "id = ?", id)
 	if result.Error != nil {
 		log.Printf("Error retrieving records: %v", result.Error)
 		return nil, result.Error
