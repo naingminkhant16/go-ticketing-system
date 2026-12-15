@@ -33,3 +33,6 @@ go.work.sum
 *.swp
 
 localstack
+.localstack/
+volume/
+api_states/
