@@ -24,10 +24,10 @@ func NewEventService(eventRepository *repository.EventRepository, s3 *storage.S3
 	return &EventService{eventRepository: eventRepository, s3Service: s3}
 }
 
-func (es *EventService) GetAllEvents(withSeats string) ([]entity.Event, error) {
+func (es *EventService) GetAllEvents(withSeats string, page int, limit int) ([]entity.Event, error) {
 	log.Printf("GetAllEvents withSeats: %v", withSeats)
 	ws := strings.Trim(withSeats, " ") == "true"
-	events, err := es.eventRepository.GetWithRelations(ws)
+	events, err := es.eventRepository.GetWithRelations(ws, limit, pageToOffset(page, limit))
 
 	if err != nil {
 		log.Printf("Couldn't get all events: %v\n", err)
@@ -46,7 +46,9 @@ func (es *EventService) GetAllEvents(withSeats string) ([]entity.Event, error) {
 
 	return events, nil
 }
-
+func pageToOffset(page int, limit int) int {
+	return (page - 1) * limit
+}
 func (es *EventService) Create(dto *dto.EventCreateDto) (*entity.Event, error) {
 	if dto == nil {
 		return nil, apperror.BadRequest("event payload is required")

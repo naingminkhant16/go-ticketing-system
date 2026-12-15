@@ -16,19 +16,19 @@ func NewEventRepository(db *gorm.DB) *EventRepository {
 	}
 }
 
-func (repo *EventRepository) GetWithRelations(withSeats bool) ([]entity.Event, error) {
+func (repo *EventRepository) GetWithRelations(withSeats bool, limit int, offset int) ([]entity.Event, error) {
 	var events []entity.Event
 	var result *gorm.DB
 
 	if withSeats {
 		// preload EventDays and Seats
-		result = repo.db.Preload("EventDays.Seats").Order("created_at desc").Find(&events)
+		result = repo.db.Preload("EventDays.Seats").Limit(limit).Offset(offset).Order("created_at desc").Find(&events)
 		return events, result.Error
 	}
 
 	result = repo.db.Preload("EventDays", func(db *gorm.DB) *gorm.DB {
 		return db.Omit("Seats")
-	}).Find(&events)
+	}).Limit(limit).Offset(offset).Find(&events)
 
 	return events, result.Error
 }

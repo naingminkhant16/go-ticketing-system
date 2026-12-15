@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"strconv"
 	"ticketing-system/common/response"
 	"ticketing-system/entity/dto"
 	"ticketing-system/service"
@@ -21,7 +22,13 @@ func NewEventHandler(eventService *service.EventService) *EventHandler {
 
 func (handler *EventHandler) GetAllEvents(ctx *gin.Context) {
 	withSeats := ctx.DefaultQuery("withSeats", "false")
-	events, err := handler.eventService.GetAllEvents(withSeats)
+	page := ctx.DefaultQuery("page", "1")
+	limit := ctx.DefaultQuery("limit", "10")
+
+	p, err := strconv.Atoi(page)
+	l, err := strconv.Atoi(limit)
+
+	events, err := handler.eventService.GetAllEvents(withSeats, p, l)
 	if err != nil {
 		response.NotFound(ctx)
 		return
