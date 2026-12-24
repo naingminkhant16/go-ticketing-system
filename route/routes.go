@@ -35,3 +35,23 @@ func RegisterEventRoutes(router *gin.Engine, eventHandler *handler.EventHandler)
 
 	}
 }
+
+// RegisterUserSeatsRoutes TODO: implement seats holding endpoints
+func RegisterUserSeatsRoutes(router *gin.Engine, seatHandler *handler.SeatHandler) {
+	rg := router.Group("/api/events/v1/:eventDayId/seats")
+	rg.Use(middleware.AuthHandler())
+	{
+		rg.GET("/", seatHandler.GetSeatMap)    // get initial seat map (combined Postgres and Redis data)
+		rg.POST("/hold", seatHandler.HoldSeat) // hold seats in Redis with TTL
+		//rg.DELETE("/release", seatHandler.GetAllEvents)  // release held seats from Redis
+		//rg.POST("/hold/renew", seatHandler.GetAllEvents) // extend hold seats
+	}
+}
+
+func RegisterBookingRoutes(router *gin.Engine, eventHandler *handler.EventHandler) {
+	rg := router.Group("/api/bookings/v1")
+	rg.Use(middleware.AuthHandler())
+	{
+		rg.POST("/:eventDayId/:holdId/confirm", eventHandler.GetAllEvents) // confirm booking, persist held seats in DB (TODO:  idempotency must implement)
+	}
+}

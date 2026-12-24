@@ -61,6 +61,8 @@ func main() {
 	}
 }
 
+// TODO : seat holding with WebSocket and redis feature (BIG)
+
 func registerModules(router *gin.Engine) {
 	smtpPort, err := strconv.Atoi(config.GetEnvOrPanic("SMTP_PORT"))
 	if err != nil {
@@ -92,7 +94,13 @@ func registerModules(router *gin.Engine) {
 	eventService := service.NewEventService(eventRepository, s3)
 	eventHandler := handler.NewEventHandler(eventService)
 
+	// user seats
+	seatRepository := repository.NewSeatRepository(database.DB)
+	seatService := service.NewSeatService(seatRepository, redisconfig.Client)
+	seatHandler := handler.NewSeatHandler(seatService)
+
 	route.RegisterAuthRoutes(router, authHandler)
 	route.RegisterUserRoutes(router, userHandler)
 	route.RegisterEventRoutes(router, eventHandler)
+	route.RegisterUserSeatsRoutes(router, seatHandler)
 }

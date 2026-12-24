@@ -18,8 +18,6 @@ func NewEventHandler(eventService *service.EventService) *EventHandler {
 	return &EventHandler{eventService: eventService}
 }
 
-//TODO : add pagination
-
 func (handler *EventHandler) GetAllEvents(ctx *gin.Context) {
 	withSeats := ctx.DefaultQuery("withSeats", "false")
 	page := ctx.DefaultQuery("page", "1")
