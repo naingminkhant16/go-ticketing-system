@@ -34,7 +34,7 @@ func GenerateToken(userID string, email string, role string, tokenType TokenType
 	case RefreshToken:
 		expiresAt = now.Add(730 * time.Hour) // 1 month
 	case AccessToken:
-		expiresAt = now.Add(1 * time.Hour) // 1 hr
+		expiresAt = now.Add(24 * time.Hour) // 24 hr
 	case MailVerifyToken:
 		expiresAt = now.Add(24 * time.Hour) // 24 hr
 	}

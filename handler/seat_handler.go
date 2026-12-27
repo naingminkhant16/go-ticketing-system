@@ -20,10 +20,13 @@ func NewSeatHandler(seatService *service.SeatService) *SeatHandler {
 // GetSeatMap get initial seat map, combined seat info from both Postgres and Redis
 func (h SeatHandler) GetSeatMap(ctx *gin.Context) {
 	eventDayId := ctx.Param("eventDayId")
-	seatMap, err := h.seatService.GetSeatMap(eventDayId)
+	userID := ctx.GetString("user_id")
+
+	seatMap, err := h.seatService.GetSeatMap(eventDayId, userID)
 
 	if err != nil {
 		response.NotFound(ctx)
+		return
 	}
 	response.Success(ctx, "seat list", seatMap)
 }
