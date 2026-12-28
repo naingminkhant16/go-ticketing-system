@@ -28,6 +28,7 @@ func (repo *SeatRepository) GetByEventDayId(eventDayId string) ([]entity.Seat, e
 	var seats []entity.Seat
 	var result *gorm.DB
 
+	// TODO : only select necessary cols
 	result = repo.db.Model(&entity.Seat{}).Where("event_day_id = ?", eventDayId).Order("seat_number asc").Find(&seats)
 
 	return seats, result.Error

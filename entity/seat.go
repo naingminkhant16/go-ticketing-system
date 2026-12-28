@@ -72,9 +72,9 @@ type SeatMapSeat struct {
 	Hold       *SeatMapHold `json:"hold"`
 }
 type SeatMapHold struct {
-	HoldId           string `json:"hold_id"`
-	ExpiresAt        int64  `json:"expires_at"`
-	RemainingSeconds int64  `json:"remaining_seconds"`
+	HoldId           *string `json:"hold_id"`
+	ExpiresAt        int64   `json:"expires_at"`
+	RemainingSeconds int64   `json:"remaining_seconds"`
 }
 
 type HeldSeat struct {

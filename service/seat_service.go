@@ -24,21 +24,31 @@ func NewSeatService(repo *repository.SeatRepository, redis *redis.Client) *SeatS
 	return &SeatService{repo: repo, redis: redis}
 }
 
+// GetSeatMap return seat map (from redis + db)
 func (ss *SeatService) GetSeatMap(eventDayId string, userId string) (*entity.SeatMap, error) {
+	ctx := context.Background()
+	seatPrefix := helper.GetSeatPrefix(eventDayId)
+
 	seats, err := ss.repo.GetByEventDayId(eventDayId)
 	if err != nil {
 		return nil, apperror.InternalServer("failed to get seats")
 	}
 
-	var heldByMe []entity.HeldSeat
+	// get auth user hold_id
+	authHoldId := ss.redis.Get(ctx, helper.GetActiveHoldKey(eventDayId, userId)).Val()
 
-	// auth user hold_id
-	authHoldId := ss.redis.Get(context.Background(), helper.GetActiveHoldKey(eventDayId, userId)).Val()
+	// get held seats key, value with TTL and expire time
+	heldSeatsRaw := ss.redis.Eval(
+		ctx,
+		scripts.ActiveHeldSeatsScript,
+		[]string{},
+		seatPrefix+"*",
+	).Val()
 
-	// held seats key, value with TTL and expire time
-	heldSeatsRaw := ss.redis.Eval(context.Background(), scripts.ActiveHeldSeatsScript, []string{}, helper.GetSeatPrefix(eventDayId)+"*").Val()
-	heldSeats := make([]entity.HeldSeat, 0, len(heldSeatsRaw.([]any)))
+	var heldByMeCount = 0
+	heldSeats := make(map[string]entity.HeldSeat, len(heldSeatsRaw.([]any)))
 
+	// convert raw redis fields into struct
 	for _, hs := range heldSeatsRaw.([]any) {
 		fields := hs.([]any)
 
@@ -48,39 +58,48 @@ func (ss *SeatService) GetSeatMap(eventDayId string, userId string) (*entity.Sea
 			TTL:      fields[2].(int64),
 			ExpireAt: fields[3].(int64),
 		}
+
 		if seat.HoldId == authHoldId {
-			heldByMe = append(heldByMe, seat)
+			heldByMeCount++
 		}
-		heldSeats = append(heldSeats, seat)
+
+		seatID := strings.TrimSuffix(strings.TrimPrefix(
+			seat.Key,
+			seatPrefix,
+		), ":hold")
+		fmt.Println("Held Seat ID: " + seatID)
+		heldSeats[seatID] = seat
 	}
 
 	soldCount := 0
-	var seatMapSeats []entity.SeatMapSeat
+	seatMapSeats := make([]entity.SeatMapSeat, 0, len(seats))
+
 	for _, s := range seats {
 		if s.Status == entity.Sold {
 			soldCount++
 		}
+
 		status := s.Status.String()
-		var seatMapHold = &entity.SeatMapHold{}
+		var seatMapHold *entity.SeatMapHold
 
-		for _, hs := range heldSeats {
+		if hs, exists := heldSeats[s.ID.String()]; exists {
 			// current seat is held in redis
-			if strings.Contains(hs.Key, s.ID.String()) {
-				status = "held_by_other"
-				seatMapHold.ExpiresAt = hs.ExpireAt
-				seatMapHold.RemainingSeconds = hs.TTL
+			status = "held_by_other"
+			seatMapHold = &entity.SeatMapHold{
+				ExpiresAt:        hs.ExpireAt,
+				RemainingSeconds: hs.TTL,
+			}
 
-				// this seat is held by me
-				if hs.HoldId == authHoldId {
-					status = "held_by_me"
-					seatMapHold.HoldId = hs.HoldId
-				}
+			// this seat is held by me
+			if hs.HoldId == authHoldId {
+				status = "held_by_me"
+				seatMapHold.HoldId = &hs.HoldId
 			}
 		}
 
-		ss := entity.SeatMapSeat{
+		seatMapSeats = append(seatMapSeats, entity.SeatMapSeat{
 			SeatId:     s.ID.String(),
-			SeatNumber: s.SeatNumber,
+			SeatNumber: strings.TrimSpace(s.SeatNumber),
 			Section:    s.Section,
 			Column:     s.ColumnNumber,
 			Row:        s.RowNumber,
@@ -88,25 +107,22 @@ func (ss *SeatService) GetSeatMap(eventDayId string, userId string) (*entity.Sea
 			Price:      s.Price,
 			Status:     status,
 			Hold:       seatMapHold,
-		}
-		seatMapSeats = append(seatMapSeats, ss)
+		})
 	}
 
-	seatMap := &entity.SeatMap{
+	return &entity.SeatMap{
 		EventDayId: eventDayId,
 		ServerTime: time.Now().String(),
 		AuthUserId: userId,
 		Summary: entity.SeatMapSummary{
 			Total:       len(seats),
 			Available:   len(seats) - len(heldSeats),
-			HeldByMe:    len(heldByMe),
-			HeldByOther: len(heldSeats) - len(heldByMe),
+			HeldByMe:    heldByMeCount,
+			HeldByOther: len(heldSeats) - heldByMeCount,
 			Sold:        soldCount,
 		},
 		Seats: seatMapSeats,
-	}
-
-	return seatMap, nil
+	}, nil
 }
 
 // HoldSeat
@@ -133,7 +149,7 @@ func (ss *SeatService) HoldSeat(seatIds []string, eventDayId string, userId stri
 		return "", fmt.Errorf("some seat %s is not exists in event day", seatIds)
 	}
 
-	const holdTTL = 3 * time.Minute
+	const holdTTL = 5 * time.Minute
 
 	// Generate a candidate hold ID.
 	// Lua will reuse an existing active hold if one exists.
